@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Glas füllen bis es überläuft – Lernumgebung</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background: linear-gradient(180deg, #1b2a41 0%, #22384f 60%, #1b2a41 100%);
+    min-height: 100vh;
+    color: #eaf2fa;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+  }
+  h1 { font-size: 1.5rem; margin-bottom: 4px; text-align: center; }
+  .subtitle { color: #9db8d0; font-size: 0.95rem; margin-bottom: 14px; text-align: center; }
+  .stage {
+    background: #16222f;
+    border: 1px solid #2e4a63;
+    border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+    overflow: hidden;
+    max-width: 860px;
+    width: 100%;
+  }
+  canvas { display: block; width: 100%; height: auto; }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    align-items: center;
+    max-width: 860px;
+    width: 100%;
+    margin-top: 14px;
+  }
+  button {
+    font-size: 1rem;
+    padding: 10px 20px;
+    border-radius: 10px;
+    border: 1px solid #3d6a92;
+    background: #274a68;
+    color: #fff;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.05s;
+  }
+  button:hover { background: #325c81; }
+  button:active { transform: scale(0.97); }
+  button.danger { background: #6d3038; border-color: #92454e; }
+  button.danger:hover { background: #833943; }
+  button.active-tap { background: #1e6f8e; border-color: #2f97bf; }
+  select {
+    font-size: 1rem;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid #3d6a92;
+    background: #274a68;
+    color: #fff;
+    cursor: pointer;
+  }
+  .readout {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    justify-content: center;
+    margin-top: 12px;
+    font-size: 0.95rem;
+    color: #bcd4e8;
+  }
+  .readout b { color: #fff; }
+  .meter {
+    max-width: 860px; width: 100%; margin-top: 12px;
+  }
+  .meter-label { font-size: 0.85rem; color: #9db8d0; margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .bar {
+    height: 14px;
+    border-radius: 8px;
+    background: #16222f;
+    border: 1px solid #2e4a63;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #3fa7d6, #6fd6ff);
+    transition: width 0.1s linear;
+  }
+  .bar-fill.warning { background: linear-gradient(90deg, #d6a23f, #ffd66f); }
+  .bar-fill.full { background: linear-gradient(90deg, #d64f3f, #ff8a6f); }
+  .lesson {
+    max-width: 860px;
+    width: 100%;
+    margin-top: 16px;
+    background: #16222f;
+    border: 1px solid #2e4a63;
+    border-radius: 12px;
+    padding: 14px 18px;
+    font-size: 0.95rem;
+    line-height: 1.55;
+    color: #cfe2f3;
+  }
+  .lesson h2 { font-size: 1.05rem; margin-bottom: 6px; color: #8fd0f5; }
+  .hint { color: #7f9bb5; font-size: 0.85rem; margin-top: 10px; text-align: center; }
+</style>
+</head>
+<body>
+  <h1>🥤 Ein Glas Wasser füllen – bis es überläuft</h1>
+  <p class="subtitle">Drehe den Wasserhahn auf und beobachte, wann das Glas am Rand angekommen ist.</p>
+
+  <div class="stage"><canvas id="scene" width="860" height="560"></canvas></div>
+
+  <div class="controls">
+    <button id="tapBtn">🚰 Wasserhahn aufdrehen</button>
+    <button id="emptyBtn" class="danger">🧽 Glas leeren</button>
+    <select id="glassSelect" aria-label="GlASgröße wählen">
+      <option value="250">Kleines Glas (250 ml)</option>
+      <option value="350" selected>Mittleres Glas (350 ml)</option>
+      <option value="500">Großes Glas (500 ml)</option>
+    </select>
+  </div>
+
+  <div class="readout">
+    <span>Im Glas: <b id="fillVal">0 ml</b></span>
+    <span>Fassungsvermögen: <b id="capVal">350 ml</b></span>
+    <span>Übergelaufen: <b id="overflowVal">0 ml</b></span>
+  </div>
+
+  <div class="meter">
+    <div class="meter-label"><span>Füllstand</span><span id="pctVal">0 %</span></div>
+    <div class="bar"><div class="bar-fill" id="barFill"></div></div>
+  </div>
+
+  <div class="lesson">
+    <h2>💡 Was du hier lernst</h2>
+    Ein Glas hat ein <b>Fassungsvermögen</b> – eine feste Höchstmenge (hier wählbar: 250, 350 oder 500&nbsp;ml).
+    Solange Wasser hineinläuft, steigt der Füllstand. Aber: Ein Glas kann nicht <i>mehr</i> als voll sein.
+    Ist der Rand erreicht, kann kein zusätzlicher Tropfen mehr hinein – <b>alles Weitere läuft über</b> und
+    landet auf dem Tisch. Genau deshalb sagt man auch „das Glas ist randvoll“: Mehr geht nicht.
+    <div class="hint">Tipp: Du kannst auch die <b>Leertaste</b> gedrückt halten, um Wasser laufen zu lassen.</div>
+  </div>
+
+<script>
+(function () {
+  const canvas = document.getElementById("scene");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+
+  const tapBtn = document.getElementById("tapBtn");
+  const emptyBtn = document.getElementById("emptyBtn");
+  const glassSelect = document.getElementById("glassSelect");
+  const fillVal = document.getElementById("fillVal");
+  const capVal = document.getElementById("capVal");
+  const overflowVal = document.getElementById("overflowVal");
+  const pctVal = document.getElementById("pctVal");
+  const barFill = document.getElementById("barFill");
+
+  const TABLE_Y = 470;
+  const GLASS = { cx: 430, topY: 220, botY: TABLE_Y, topHalf: 105, botHalf: 76, wall: 7 };
+  const innerTopY = GLASS.topY + GLASS.wall;
+  const innerBotY = GLASS.botY - 2;
+  const innerTopHalf = GLASS.topHalf - GLASS.wall;
+  const innerBotHalf = GLASS.botHalf - GLASS.wall;
+  const TAP_X = GLASS.cx, TAP_Y = 118;
+
+  let capacity = 350;
+  let fill = 0;
+  let overflowed = 0;
+  let tapOn = false;
+  const FLOW_RATE = 90;
+  let time = 0;
+  let drops = [];
+  let wallDrops = [];
+  let ripples = [];
+  let surfaceOffset = 0;
+
+  function glassHalfWidthAt(y) {
+    const t = (y - GLASS.topY) / (GLASS.botY - GLASS.topY);
+    return GLASS.topHalf + t * (GLASS.botHalf - GLASS.topHalf);
+  }
+  function innerHalfWidthAt(y) {
+    const t = (y - GLASS.topY) / (GLASS.botY - GLASS.topY);
+    return innerTopHalf + t * (innerBotHalf - innerTopHalf);
+  }
+  function surfaceY() {
+    const frac = Math.min(fill / capacity, 1);
+    return innerBotY - frac * (innerBotY - innerTopY);
+  }
+  function isFull() { return fill >= capacity - 0.01; }
+
+  function setCapacity(ml) {
+    capacity = ml;
+    fill = 0;
+    overflowed = 0;
+    capVal.textContent = ml + " ml";
+  }
+
+  tapBtn.addEventListener("click", () => {
+    tapOn = !tapOn;
+    tapBtn.textContent = tapOn ? "🚰 Wasserhahn zudrehen" : "🚰 Wasserhahn aufdrehen";
+    tapBtn.classList.toggle("active-tap", tapOn);
+  });
+  emptyBtn.addEventListener("click", () => { fill = 0; overflowed = 0; drops = []; wallDrops = []; ripples = []; });
+  glassSelect.addEventListener("change", () => setCapacity(parseInt(glassSelect.value, 10)));
+
+  let spaceDown = false;
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space" && !e.repeat) { spaceDown = true; e.preventDefault(); }
+  });
+  window.addEventListener("keyup", (e) => { if (e.code === "Space") spaceDown = false; });
+
+  function pour(dt) {
+    const pouring = tapOn || spaceDown;
+    if (!pouring) return;
+    const amount = FLOW_RATE * dt;
+    if (!isFull()) {
+      fill = Math.min(capacity, fill + amount);
+      const spilled = fill >= capacity ? amount - (capacity - (fill - amount)) : 0;
+      if (spilled > 0) overflowed += spilled;
+    } else {
+      overflowed += amount;
+    }
+  }
+
+  function spawnDrops() {
+    if (!(tapOn || spaceDown)) return;
+    for (let i = 0; i < 2; i++) {
+      drops.push({ x: TAP_X + (Math.random() - 0.5) * 8, y: TAP_Y + 12, vy: 260 + Math.random() * 120 });
+    }
+    if (isFull()) {
+      for (let i = 0; i < 2; i++) {
+        const left = Math.random() < 0.5;
+        wallDrops.push({ t: 0, speed: 0.45 + Math.random() * 0.3, left: left });
+      }
+    }
+  }
+
+  function updateDrops(dt) {
+    const sy = surfaceY();
+    drops = drops.filter((d) => {
+      d.y += d.vy * dt;
+      if (d.y >= sy) {
+        if (Math.random() < 0.3) ripples.push({ x: d.x, r: 2, alpha: 0.8 });
+        return false;
+      }
+      return true;
+    });
+    wallDrops = wallDrops.filter((d) => {
+      d.t += d.speed * dt;
+      return d.t < 1;
+    });
+    ripples = ripples.filter((r) => {
+      r.r += 22 * dt;
+      r.alpha -= 1.4 * dt;
+      return r.alpha > 0;
+    });
+  }
+
+  function drawBackground() {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, "#20344a");
+    g.addColorStop(1, "#182636");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = "#3a3226";
+    ctx.fillRect(0, TABLE_Y, W, H - TABLE_Y);
+    ctx.fillStyle = "#4a4030";
+    ctx.fillRect(0, TABLE_Y, W, 6);
+
+    ctx.strokeStyle = "#6f8296";
+    ctx.lineWidth = 10;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(60, 40);
+    ctx.lineTo(TAP_X, 40);
+    ctx.lineTo(TAP_X, TAP_Y - 8);
+    ctx.stroke();
+    ctx.fillStyle = "#8a9db0";
+    ctx.fillRect(TAP_X - 14, TAP_Y - 10, 28, 16);
+    ctx.beginPath();
+    ctx.moveTo(60, 30);
+    ctx.lineTo(60, 50);
+    ctx.strokeStyle = "#8a9db0";
+    ctx.lineWidth = 6;
+    ctx.stroke();
+
+    ctx.fillStyle = tapOn || spaceDown ? "#7fe0a8" : "#e07f7f";
+    ctx.beginPath();
+    ctx.arc(90, 40, 8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function trapezoid(halfTop, halfBot, top, bot, inset) {
+    ctx.beginPath();
+    ctx.moveTo(GLASS.cx - halfTop + inset, top + inset);
+    ctx.lineTo(GLASS.cx + halfTop - inset, top + inset);
+    ctx.lineTo(GLASS.cx + halfBot - inset, bot - inset);
+    ctx.lineTo(GLASS.cx - halfBot + inset, bot - inset);
+    ctx.closePath();
+  }
+
+  function drawGlassBack() {
+    ctx.fillStyle = "rgba(180, 220, 255, 0.07)";
+    trapezoid(GLASS.topHalf, GLASS.botHalf, GLASS.topY, GLASS.botY, 0);
+    ctx.fill();
+  }
+
+  function drawWater() {
+    if (fill <= 0.2) return;
+    const sy = surfaceY();
+    ctx.save();
+    trapezoid(innerTopHalf, innerBotHalf, innerTopY, innerBotY, 0);
+    ctx.clip();
+
+    const grad = ctx.createLinearGradient(0, sy, 0, innerBotY);
+    grad.addColorStop(0, "rgba(90, 190, 235, 0.85)");
+    grad.addColorStop(1, "rgba(30, 110, 170, 0.9)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(GLASS.cx - innerTopHalf, sy);
+    const step = 8;
+    for (let x = GLASS.cx - innerTopHalf; x <= GLASS.cx + innerTopHalf; x += step) {
+      const wave = Math.sin(x * 0.06 + time * 4) * 2.2 + Math.sin(x * 0.13 - time * 2.5) * 1.2;
+      ctx.lineTo(x, sy + wave);
+    }
+    ctx.lineTo(GLASS.cx + innerTopHalf, innerBotY);
+    ctx.lineTo(GLASS.cx - innerTopHalf, innerBotY);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = "rgba(200, 240, 255, 0.7)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let x = GLASS.cx - innerTopHalf; x <= GLASS.cx + innerTopHalf; x += step) {
+      const wave = Math.sin(x * 0.06 + time * 4) * 2.2 + Math.sin(x * 0.13 - time * 2.5) * 1.2;
+      if (x === GLASS.cx - innerTopHalf) ctx.moveTo(x, sy + wave);
+      else ctx.lineTo(x, sy + wave);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(255,255,255,0.35)";
+    ctx.lineWidth = 1;
+    ripples.forEach((r) => {
+      ctx.globalAlpha = r.alpha;
+      ctx.beginPath();
+      ctx.ellipse(r.x, sy + 1, r.r, r.r * 0.25, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  function drawStream() {
+    if (!(tapOn || spaceDown)) return;
+    const sy = surfaceY();
+    ctx.fillStyle = "rgba(120, 205, 245, 0.85)";
+    ctx.fillRect(TAP_X - 2.5, TAP_Y + 4, 5, Math.max(0, sy - TAP_Y - 6));
+    drops.forEach((d) => {
+      ctx.beginPath();
+      ctx.ellipse(d.x, d.y, 2.6, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+
+  function drawOverflow() {
+    if (overflowed <= 0) return;
+    ctx.fillStyle = "rgba(120, 205, 245, 0.8)";
+    wallDrops.forEach((d) => {
+      const y = GLASS.topY + d.t * (TABLE_Y - GLASS.topY);
+      const half = glassHalfWidthAt(y);
+      const x = GLASS.cx + (d.left ? -half : half);
+      ctx.beginPath();
+      ctx.ellipse(x, y, 2.4, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    const spread = Math.min(260, 120 + Math.sqrt(overflowed) * 4.5);
+    const alpha = Math.min(0.6, 0.15 + overflowed / 600);
+    ctx.fillStyle = "rgba(100, 190, 235, " + alpha + ")";
+    ctx.beginPath();
+    ctx.ellipse(GLASS.cx, TABLE_Y + 10, spread, 12 + Math.min(14, overflowed / 40), 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawGlassFront() {
+    ctx.strokeStyle = "rgba(210, 235, 255, 0.55)";
+    ctx.lineWidth = GLASS.wall;
+    trapezoid(GLASS.topHalf, GLASS.botHalf, GLASS.topY, GLASS.botY, GLASS.wall / 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(255,255,255,0.85)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(GLASS.cx - GLASS.topHalf + 2, GLASS.topY + 2);
+    ctx.lineTo(GLASS.cx + GLASS.topHalf - 2, GLASS.topY + 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(255,255,255,0.25)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(GLASS.cx - GLASS.topHalf * 0.55, GLASS.topY + 40);
+    ctx.lineTo(GLASS.cx - GLASS.botHalf * 0.55, GLASS.botY - 24);
+    ctx.stroke();
+  }
+
+  function drawLabels() {
+    ctx.fillStyle = "#9db8d0";
+    ctx.font = "15px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Wasserhahn", TAP_X, 28);
+    ctx.textAlign = "left";
+    ctx.fillText("Tisch", 16, TABLE_Y + 30);
+
+    if (!isFull() && fill > 0) {
+      const sy = surfaceY();
+      ctx.fillStyle = "#ffd66f";
+      ctx.font = "bold 14px system-ui, sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(Math.round(fill) + " ml", GLASS.cx + GLASS.topHalf + 16, sy + 4);
+    }
+  }
+
+  function drawStatus() {
+    const pct = Math.round((fill / capacity) * 100);
+    let msg, color;
+    if (isFull() && (tapOn || spaceDown)) {
+      msg = "💦 ES LÄUFT ÜBER! Mehr passt nicht hinein – der Rest landet auf dem Tisch.";
+      color = "#ff8a6f";
+    } else if (isFull()) {
+      msg = "Das Glas ist randvoll. Jeder weitere Tropfen läuft über!";
+      color = "#ffd66f";
+    } else if (pct >= 90) {
+      msg = "⚠️ Vorsicht! Gleich ist der Rand erreicht …";
+      color = "#ffd66f";
+    } else if (pct >= 50) {
+      msg = "Das Glas füllt sich – der Füllstand steigt.";
+      color = "#8fd0f5";
+    } else if (fill > 0) {
+      msg = "Wasser läuft in das Glas.";
+      color = "#8fd0f5";
+    } else {
+      msg = "Drehe den Wasserhahn auf, um zu beginnen.";
+      color = "#9db8d0";
+    }
+    ctx.font = "bold 17px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = color;
+    ctx.fillText(msg, W / 2, 170);
+  }
+
+  function updateReadout() {
+    const pct = Math.min(100, Math.round((fill / capacity) * 100));
+    fillVal.textContent = Math.round(fill) + " ml";
+    overflowVal.textContent = Math.round(overflowed) + " ml";
+    pctVal.textContent = pct + " %";
+    barFill.style.width = pct + "%";
+    barFill.className = "bar-fill" + (pct >= 100 ? " full" : pct >= 90 ? " warning" : "");
+  }
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    time += dt;
+    surfaceOffset = time;
+
+    pour(dt);
+    spawnDrops();
+    updateDrops(dt);
+
+    drawBackground();
+    drawGlassBack();
+    drawWater();
+    drawStream();
+    drawOverflow();
+    drawGlassFront();
+    drawLabels();
+    drawStatus();
+    updateReadout();
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
