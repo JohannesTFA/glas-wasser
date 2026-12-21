@@ -118,9 +118,13 @@
     <button id="tapBtn">🚰 Wasserhahn aufdrehen</button>
     <button id="emptyBtn" class="danger">🧽 Glas leeren</button>
     <div class="water-divider"></div>
-    <button id="stillBtn" class="water-choice active">💧 Stilles Wasser</button>
-    <button id="sparkleBtn" class="water-choice">🫧 Sprudelwasser</button>
-    <button id="colaBtn" class="water-choice">🥤 Cola</button>
+    <select id="drinkSelect" aria-label="Getränk wählen">
+      <option value="still" selected>💧 Stilles Wasser</option>
+      <option value="sparkle">🫧 Sprudelwasser</option>
+      <option value="cola">🥤 Cola</option>
+      <option value="oj">🍊 Orangensaft</option>
+      <option value="apple">🍏 Apfelsaft</option>
+    </select>
     <select id="glassSelect" aria-label="Glasgröße wählen">
       <option value="250">Kleines Glas (250 ml)</option>
       <option value="350" selected>Mittleres Glas (350 ml)</option>
@@ -132,6 +136,7 @@
     <span>Im Glas: <b id="fillVal">0 ml</b></span>
     <span>Fassungsvermögen: <b id="capVal">350 ml</b></span>
     <span>Übergelaufen: <b id="overflowVal">0 ml</b></span>
+    <span>Getränke im Glas: <b id="layersVal">0</b></span>
   </div>
 
   <div class="meter">
@@ -148,6 +153,9 @@
     Bei <b>Sprudelwasser</b> siehst du außerdem die kleinen Bläschen, die im Glas nach oben steigen –
     auch sie ändern nichts an der Menge, die hineinpasst.
     Und auch <b>Cola</b> hat dieselbe Grenze: Andere Farbe, gleiche Regel – randvoll bleibt randvoll.
+    Wechsle zwischendurch das Getränk, <b>schichten</b> sich die Flüssigkeiten übereinander
+    (z. B. unten Cola, oben Wasser). Auch dann gilt: Es zählt die <b>Gesamtmenge</b> im Glas –
+    erst wenn sie das Fassungsvermögen erreicht, läuft es über.
     <div class="hint">Tipp: Du kannst auch die <b>Leertaste</b> gedrückt halten, um Wasser laufen zu lassen.</div>
   </div>
 
@@ -159,13 +167,12 @@
 
   const tapBtn = document.getElementById("tapBtn");
   const emptyBtn = document.getElementById("emptyBtn");
-  const stillBtn = document.getElementById("stillBtn");
-  const sparkleBtn = document.getElementById("sparkleBtn");
-  const colaBtn = document.getElementById("colaBtn");
+  const drinkSelect = document.getElementById("drinkSelect");
   const glassSelect = document.getElementById("glassSelect");
   const fillVal = document.getElementById("fillVal");
   const capVal = document.getElementById("capVal");
   const overflowVal = document.getElementById("overflowVal");
+  const layersVal = document.getElementById("layersVal");
   const pctVal = document.getElementById("pctVal");
   const barFill = document.getElementById("barFill");
 
@@ -183,7 +190,17 @@
   let tapOn = false;
   let drink = "still";
   let sparkling = false;
+  let layers = [];
   let bubbles = [];
+
+  const DRINK_COLORS = {
+    still:   { top: "rgba(90, 190, 235, 0.85)",  bot: "rgba(30, 110, 170, 0.9)",   surf: "rgba(200, 240, 255, 0.7)",   stream: "rgba(120, 205, 245, 0.85)", spillWall: "rgba(120, 205, 245, 0.8)",  spill: "rgba(100, 190, 235, ",   foam: "rgba(255, 255, 255, 0.35)"  },
+    sparkle: { top: "rgba(90, 190, 235, 0.85)",  bot: "rgba(30, 110, 170, 0.9)",   surf: "rgba(200, 240, 255, 0.7)",   stream: "rgba(120, 205, 245, 0.85)", spillWall: "rgba(120, 205, 245, 0.8)",  spill: "rgba(100, 190, 235, ",   foam: "rgba(255, 255, 255, 0.35)"  },
+    cola:    { top: "rgba(120, 60, 22, 0.9)",    bot: "rgba(48, 22, 8, 0.95)",     surf: "rgba(220, 175, 135, 0.75)",  stream: "rgba(110, 55, 20, 0.9)",    spillWall: "rgba(90, 45, 18, 0.85)",    spill: "rgba(60, 30, 10, ",      foam: "rgba(235, 195, 150, 0.4)"   },
+    oj:      { top: "rgba(255, 165, 40, 0.9)",   bot: "rgba(205, 110, 10, 0.95)",  surf: "rgba(255, 220, 160, 0.75)",  stream: "rgba(245, 150, 30, 0.9)",   spillWall: "rgba(230, 130, 30, 0.85)",  spill: "rgba(200, 100, 10, ",    foam: "rgba(255, 225, 180, 0.45)"  },
+    apple:   { top: "rgba(235, 215, 95, 0.9)",   bot: "rgba(190, 165, 50, 0.95)",  surf: "rgba(250, 240, 180, 0.75)",  stream: "rgba(220, 200, 80, 0.9)",   spillWall: "rgba(215, 195, 90, 0.85)",  spill: "rgba(180, 155, 45, ",    foam: "rgba(250, 240, 190, 0.45)"  }
+  };
+  const DRINK_NAMES = { still: "Wasser", sparkle: "Sprudel", cola: "Cola", oj: "O-Saft", apple: "A-Saft" };
   const FLOW_RATE = 90;
   let time = 0;
   let drops = [];
@@ -203,12 +220,16 @@
     const frac = Math.min(fill / capacity, 1);
     return innerBotY - frac * (innerBotY - innerTopY);
   }
+  function yForCum(cum) {
+    return innerBotY - (cum / capacity) * (innerBotY - innerTopY);
+  }
   function isFull() { return fill >= capacity - 0.01; }
 
   function setCapacity(ml) {
     capacity = ml;
     fill = 0;
     overflowed = 0;
+    layers = [];
     capVal.textContent = ml + " ml";
   }
 
@@ -217,19 +238,14 @@
     tapBtn.textContent = tapOn ? "🚰 Wasserhahn zudrehen" : "🚰 Wasserhahn aufdrehen";
     tapBtn.classList.toggle("active-tap", tapOn);
   });
-  emptyBtn.addEventListener("click", () => { fill = 0; overflowed = 0; drops = []; wallDrops = []; ripples = []; bubbles = []; });
+  emptyBtn.addEventListener("click", () => { fill = 0; overflowed = 0; layers = []; drops = []; wallDrops = []; ripples = []; bubbles = []; });
   glassSelect.addEventListener("change", () => setCapacity(parseInt(glassSelect.value, 10)));
 
   function setWater(kind) {
     drink = kind;
     sparkling = (kind !== "still");
-    stillBtn.classList.toggle("active", drink === "still");
-    sparkleBtn.classList.toggle("active", drink === "sparkle");
-    colaBtn.classList.toggle("active", drink === "cola");
   }
-  stillBtn.addEventListener("click", () => setWater("still"));
-  sparkleBtn.addEventListener("click", () => setWater("sparkle"));
-  colaBtn.addEventListener("click", () => setWater("cola"));
+  drinkSelect.addEventListener("change", () => setWater(drinkSelect.value));
 
   let spaceDown = false;
   window.addEventListener("keydown", (e) => {
@@ -241,12 +257,15 @@
     const pouring = tapOn || spaceDown;
     if (!pouring) return;
     const amount = FLOW_RATE * dt;
-    if (!isFull()) {
-      fill = Math.min(capacity, fill + amount);
-      const spilled = fill >= capacity ? amount - (capacity - (fill - amount)) : 0;
-      if (spilled > 0) overflowed += spilled;
-    } else {
-      overflowed += amount;
+    const before = fill;
+    if (!isFull()) fill = Math.min(capacity, fill + amount);
+    const added = fill - before;
+    const spilled = amount - added;
+    if (spilled > 0) overflowed += spilled;
+    if (added > 0) {
+      const top = layers[layers.length - 1];
+      if (top && top.drink === drink) top.amount += added;
+      else layers.push({ drink: drink, amount: added });
     }
   }
 
@@ -406,33 +425,56 @@
   }
 
   function drawWater() {
-    if (fill <= 0.2) return;
+    if (fill <= 0.2 || layers.length === 0) return;
     const sy = surfaceY();
     ctx.save();
     trapezoid(innerTopHalf, innerBotHalf, innerTopY, innerBotY, 0);
     ctx.clip();
-
-    const isCola = (drink === "cola");
-    const gradTop = isCola ? "rgba(120, 60, 22, 0.9)" : "rgba(90, 190, 235, 0.85)";
-    const gradBot = isCola ? "rgba(48, 22, 8, 0.95)" : "rgba(30, 110, 170, 0.9)";
-    const surfStroke = isCola ? "rgba(220, 175, 135, 0.75)" : "rgba(200, 240, 255, 0.7)";
-    const grad = ctx.createLinearGradient(0, sy, 0, innerBotY);
-    grad.addColorStop(0, gradTop);
-    grad.addColorStop(1, gradBot);
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.moveTo(GLASS.cx - innerTopHalf, sy);
     const step = 8;
-    for (let x = GLASS.cx - innerTopHalf; x <= GLASS.cx + innerTopHalf; x += step) {
-      const wave = Math.sin(x * 0.06 + time * 4) * 2.2 + Math.sin(x * 0.13 - time * 2.5) * 1.2;
-      ctx.lineTo(x, sy + wave);
-    }
-    ctx.lineTo(GLASS.cx + innerTopHalf, innerBotY);
-    ctx.lineTo(GLASS.cx - innerTopHalf, innerBotY);
-    ctx.closePath();
-    ctx.fill();
 
-    ctx.strokeStyle = surfStroke;
+    let cum = 0;
+    layers.forEach((layer, idx) => {
+      const yBottom = yForCum(cum);
+      const yTop = yForCum(cum + layer.amount);
+      const c = DRINK_COLORS[layer.drink] || DRINK_COLORS.still;
+      const grad = ctx.createLinearGradient(0, yTop, 0, yBottom);
+      grad.addColorStop(0, c.top);
+      grad.addColorStop(1, c.bot);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(GLASS.cx - innerTopHalf, yTop);
+      if (idx === layers.length - 1) {
+        for (let x = GLASS.cx - innerTopHalf; x <= GLASS.cx + innerTopHalf; x += step) {
+          const wave = Math.sin(x * 0.06 + time * 4) * 2.2 + Math.sin(x * 0.13 - time * 2.5) * 1.2;
+          ctx.lineTo(x, yTop + wave);
+        }
+      } else {
+        ctx.lineTo(GLASS.cx + innerTopHalf, yTop);
+      }
+      ctx.lineTo(GLASS.cx + innerTopHalf, yBottom);
+      ctx.lineTo(GLASS.cx - innerTopHalf, yBottom);
+      ctx.closePath();
+      ctx.fill();
+      cum += layer.amount;
+    });
+
+    cum = 0;
+    layers.forEach((layer, idx) => {
+      cum += layer.amount;
+      if (idx < layers.length - 1) {
+        const yb = yForCum(cum);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(GLASS.cx - innerTopHalf, yb);
+        ctx.lineTo(GLASS.cx + innerTopHalf, yb);
+        ctx.stroke();
+      }
+    });
+
+    const topDrink = layers[layers.length - 1].drink;
+    const topColors = DRINK_COLORS[topDrink] || DRINK_COLORS.still;
+    ctx.strokeStyle = topColors.surf;
     ctx.lineWidth = 2;
     ctx.beginPath();
     for (let x = GLASS.cx - innerTopHalf; x <= GLASS.cx + innerTopHalf; x += step) {
@@ -461,8 +503,8 @@
       ctx.stroke();
     });
 
-    if (drink !== "still") {
-      ctx.fillStyle = isCola ? "rgba(235, 195, 150, 0.4)" : "rgba(255, 255, 255, 0.35)";
+    if (topDrink !== "still") {
+      ctx.fillStyle = topColors.foam;
       const stepF = 11;
       for (let x = GLASS.cx - innerTopHalf + 4; x <= GLASS.cx + innerTopHalf - 4; x += stepF) {
         const wave = Math.sin(x * 0.06 + time * 4) * 2.2 + Math.sin(x * 0.13 - time * 2.5) * 1.2;
@@ -479,8 +521,7 @@
   function drawStream() {
     if (!(tapOn || spaceDown)) return;
     const sy = surfaceY();
-    const streamColor = (drink === "cola") ? "rgba(110, 55, 20, 0.9)" : "rgba(120, 205, 245, 0.85)";
-    ctx.fillStyle = streamColor;
+    ctx.fillStyle = (DRINK_COLORS[drink] || DRINK_COLORS.still).stream;
     ctx.fillRect(TAP_X - 2.5, TAP_Y + 4, 5, Math.max(0, sy - TAP_Y - 6));
     drops.forEach((d) => {
       ctx.beginPath();
@@ -491,8 +532,8 @@
 
   function drawOverflow() {
     if (overflowed <= 0) return;
-    const isCola = (drink === "cola");
-    ctx.fillStyle = isCola ? "rgba(90, 45, 18, 0.85)" : "rgba(120, 205, 245, 0.8)";
+    const c = DRINK_COLORS[drink] || DRINK_COLORS.still;
+    ctx.fillStyle = c.spillWall;
     wallDrops.forEach((d) => {
       const y = GLASS.topY + d.t * (TABLE_Y - GLASS.topY);
       const half = glassHalfWidthAt(y);
@@ -504,9 +545,7 @@
 
     const spread = Math.min(260, 120 + Math.sqrt(overflowed) * 4.5);
     const alpha = Math.min(0.6, 0.15 + overflowed / 600);
-    ctx.fillStyle = isCola
-      ? "rgba(60, 30, 10, " + alpha + ")"
-      : "rgba(100, 190, 235, " + alpha + ")";
+    ctx.fillStyle = c.spill + alpha + ")";
     ctx.beginPath();
     ctx.ellipse(GLASS.cx, TABLE_Y + 10, spread, 12 + Math.min(14, overflowed / 40), 0, 0, Math.PI * 2);
     ctx.fill();
@@ -548,6 +587,20 @@
       ctx.textAlign = "right";
       ctx.fillText(Math.round(fill) + " ml", GLASS.cx + GLASS.topHalf + 16, sy + 4);
     }
+
+    if (layers.length > 1) {
+      let cum = 0;
+      ctx.font = "11px system-ui, sans-serif";
+      ctx.textAlign = "right";
+      layers.forEach((layer, idx) => {
+        if (idx < layers.length - 1) {
+          cum += layer.amount;
+          const yb = yForCum(cum);
+          ctx.fillStyle = "rgba(235, 245, 255, 0.85)";
+          ctx.fillText(DRINK_NAMES[layer.drink] + " " + Math.round(layer.amount) + " ml", GLASS.cx - GLASS.topHalf - 10, yb + 3);
+        }
+      });
+    }
   }
 
   function drawStatus() {
@@ -563,10 +616,14 @@
       msg = "⚠️ Vorsicht! Gleich ist der Rand erreicht …";
       color = "#ffd66f";
     } else if (pct >= 50) {
-      msg = "Das Glas füllt sich – der Füllstand steigt.";
+      msg = layers.length > 1
+        ? "🧪 " + layers.length + " Getränke geschichtet – zusammen zählt nur die Menge!"
+        : "Das Glas füllt sich – der Füllstand steigt.";
       color = "#8fd0f5";
     } else if (fill > 0) {
-      msg = "Wasser läuft in das Glas.";
+      msg = layers.length > 1
+        ? "🧪 " + layers.length + " Getränke im Glas – die Menge summiert sich!"
+        : "Wasser läuft in das Glas.";
       color = "#8fd0f5";
     } else {
       msg = "Drehe den Wasserhahn auf, um zu beginnen.";
@@ -582,6 +639,7 @@
     const pct = Math.min(100, Math.round((fill / capacity) * 100));
     fillVal.textContent = Math.round(fill) + " ml";
     overflowVal.textContent = Math.round(overflowed) + " ml";
+    layersVal.textContent = layers.length;
     pctVal.textContent = pct + " %";
     barFill.style.width = pct + "%";
     barFill.className = "bar-fill" + (pct >= 100 ? " full" : pct >= 90 ? " warning" : "");
