@@ -120,6 +120,7 @@
     <div class="water-divider"></div>
     <button id="stillBtn" class="water-choice active">💧 Stilles Wasser</button>
     <button id="sparkleBtn" class="water-choice">🫧 Sprudelwasser</button>
+    <button id="colaBtn" class="water-choice">🥤 Cola</button>
     <select id="glassSelect" aria-label="Glasgröße wählen">
       <option value="250">Kleines Glas (250 ml)</option>
       <option value="350" selected>Mittleres Glas (350 ml)</option>
@@ -146,6 +147,7 @@
     landet auf dem Tisch. Genau deshalb sagt man auch „das Glas ist randvoll“: Mehr geht nicht.
     Bei <b>Sprudelwasser</b> siehst du außerdem die kleinen Bläschen, die im Glas nach oben steigen –
     auch sie ändern nichts an der Menge, die hineinpasst.
+    Und auch <b>Cola</b> hat dieselbe Grenze: Andere Farbe, gleiche Regel – randvoll bleibt randvoll.
     <div class="hint">Tipp: Du kannst auch die <b>Leertaste</b> gedrückt halten, um Wasser laufen zu lassen.</div>
   </div>
 
@@ -159,6 +161,7 @@
   const emptyBtn = document.getElementById("emptyBtn");
   const stillBtn = document.getElementById("stillBtn");
   const sparkleBtn = document.getElementById("sparkleBtn");
+  const colaBtn = document.getElementById("colaBtn");
   const glassSelect = document.getElementById("glassSelect");
   const fillVal = document.getElementById("fillVal");
   const capVal = document.getElementById("capVal");
@@ -178,6 +181,7 @@
   let fill = 0;
   let overflowed = 0;
   let tapOn = false;
+  let drink = "still";
   let sparkling = false;
   let bubbles = [];
   const FLOW_RATE = 90;
@@ -217,12 +221,15 @@
   glassSelect.addEventListener("change", () => setCapacity(parseInt(glassSelect.value, 10)));
 
   function setWater(kind) {
-    sparkling = (kind === "sparkle");
-    stillBtn.classList.toggle("active", !sparkling);
-    sparkleBtn.classList.toggle("active", sparkling);
+    drink = kind;
+    sparkling = (kind !== "still");
+    stillBtn.classList.toggle("active", drink === "still");
+    sparkleBtn.classList.toggle("active", drink === "sparkle");
+    colaBtn.classList.toggle("active", drink === "cola");
   }
   stillBtn.addEventListener("click", () => setWater("still"));
   sparkleBtn.addEventListener("click", () => setWater("sparkle"));
+  colaBtn.addEventListener("click", () => setWater("cola"));
 
   let spaceDown = false;
   window.addEventListener("keydown", (e) => {
@@ -405,9 +412,13 @@
     trapezoid(innerTopHalf, innerBotHalf, innerTopY, innerBotY, 0);
     ctx.clip();
 
+    const isCola = (drink === "cola");
+    const gradTop = isCola ? "rgba(120, 60, 22, 0.9)" : "rgba(90, 190, 235, 0.85)";
+    const gradBot = isCola ? "rgba(48, 22, 8, 0.95)" : "rgba(30, 110, 170, 0.9)";
+    const surfStroke = isCola ? "rgba(220, 175, 135, 0.75)" : "rgba(200, 240, 255, 0.7)";
     const grad = ctx.createLinearGradient(0, sy, 0, innerBotY);
-    grad.addColorStop(0, "rgba(90, 190, 235, 0.85)");
-    grad.addColorStop(1, "rgba(30, 110, 170, 0.9)");
+    grad.addColorStop(0, gradTop);
+    grad.addColorStop(1, gradBot);
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.moveTo(GLASS.cx - innerTopHalf, sy);
@@ -421,7 +432,7 @@
     ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = "rgba(200, 240, 255, 0.7)";
+    ctx.strokeStyle = surfStroke;
     ctx.lineWidth = 2;
     ctx.beginPath();
     for (let x = GLASS.cx - innerTopHalf; x <= GLASS.cx + innerTopHalf; x += step) {
@@ -450,8 +461,8 @@
       ctx.stroke();
     });
 
-    if (sparkling) {
-      ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+    if (drink !== "still") {
+      ctx.fillStyle = isCola ? "rgba(235, 195, 150, 0.4)" : "rgba(255, 255, 255, 0.35)";
       const stepF = 11;
       for (let x = GLASS.cx - innerTopHalf + 4; x <= GLASS.cx + innerTopHalf - 4; x += stepF) {
         const wave = Math.sin(x * 0.06 + time * 4) * 2.2 + Math.sin(x * 0.13 - time * 2.5) * 1.2;
@@ -468,7 +479,8 @@
   function drawStream() {
     if (!(tapOn || spaceDown)) return;
     const sy = surfaceY();
-    ctx.fillStyle = "rgba(120, 205, 245, 0.85)";
+    const streamColor = (drink === "cola") ? "rgba(110, 55, 20, 0.9)" : "rgba(120, 205, 245, 0.85)";
+    ctx.fillStyle = streamColor;
     ctx.fillRect(TAP_X - 2.5, TAP_Y + 4, 5, Math.max(0, sy - TAP_Y - 6));
     drops.forEach((d) => {
       ctx.beginPath();
@@ -479,7 +491,8 @@
 
   function drawOverflow() {
     if (overflowed <= 0) return;
-    ctx.fillStyle = "rgba(120, 205, 245, 0.8)";
+    const isCola = (drink === "cola");
+    ctx.fillStyle = isCola ? "rgba(90, 45, 18, 0.85)" : "rgba(120, 205, 245, 0.8)";
     wallDrops.forEach((d) => {
       const y = GLASS.topY + d.t * (TABLE_Y - GLASS.topY);
       const half = glassHalfWidthAt(y);
@@ -491,7 +504,9 @@
 
     const spread = Math.min(260, 120 + Math.sqrt(overflowed) * 4.5);
     const alpha = Math.min(0.6, 0.15 + overflowed / 600);
-    ctx.fillStyle = "rgba(100, 190, 235, " + alpha + ")";
+    ctx.fillStyle = isCola
+      ? "rgba(60, 30, 10, " + alpha + ")"
+      : "rgba(100, 190, 235, " + alpha + ")";
     ctx.beginPath();
     ctx.ellipse(GLASS.cx, TABLE_Y + 10, spread, 12 + Math.min(14, overflowed / 40), 0, 0, Math.PI * 2);
     ctx.fill();
