@@ -333,6 +333,40 @@
     ctx.beginPath();
     ctx.arc(90, 40, 8, 0, Math.PI * 2);
     ctx.fill();
+
+    const lampX = 190, lampY = 58;
+    const alarm = overflowed > 0;
+    ctx.strokeStyle = "#8a9db0";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(lampX, 45);
+    ctx.lineTo(lampX, lampY - 13);
+    ctx.stroke();
+    ctx.fillStyle = "#5a6d80";
+    ctx.fillRect(lampX - 13, lampY - 15, 26, 6);
+    if (alarm) {
+      const pulse = 0.55 + 0.45 * Math.sin(time * 8);
+      const glow = ctx.createRadialGradient(lampX, lampY, 2, lampX, lampY, 34);
+      glow.addColorStop(0, "rgba(255, 60, 40, " + (0.75 * pulse) + ")");
+      glow.addColorStop(1, "rgba(255, 60, 40, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(lampX, lampY, 34, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = alarm ? "#ff3524" : "#7a2a24";
+    ctx.beginPath();
+    ctx.arc(lampX, lampY, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.6)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(lampX, lampY, 10, Math.PI * 1.1, Math.PI * 1.6);
+    ctx.stroke();
+    ctx.fillStyle = "#9db8d0";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(alarm ? "⚠ ÜBERLAUF!" : "Bereit", lampX, lampY + 26);
   }
 
   function trapezoid(halfTop, halfBot, top, bot, inset) {
@@ -491,7 +525,7 @@
     const pct = Math.round((fill / capacity) * 100);
     let msg, color;
     if (isFull() && (tapOn || spaceDown)) {
-      msg = "💦 ES LÄUFT ÜBER! Mehr passt nicht hinein – der Rest landet auf dem Tisch.";
+      msg = "🚨 ES LÄUFT ÜBER! Die Warnlampe ist rot – mehr passt nicht hinein.";
       color = "#ff8a6f";
     } else if (isFull()) {
       msg = "Das Glas ist randvoll. Jeder weitere Tropfen läuft über!";
