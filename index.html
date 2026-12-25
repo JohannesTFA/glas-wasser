@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Rick Dangerous – Mini Side-Scroller</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="game-header">
+        <p class="eyebrow">HTML5 Canvas</p>
+        <h1>Rick Dangerous</h1>
+        <p>Mini Side-Scroller mit eigenen Pixel-Grafiken</p>
+      </header>
+      <section class="canvas-frame" aria-label="Side-Scroller-Spiel">
+        <canvas id="game" width="960" height="540" tabindex="0">
+          Dein Browser unterstützt kein HTML5 Canvas.
+        </canvas>
+      </section>
+      <button id="start-button" class="start-button" type="button">Spiel starten / Neustart</button>
+      <section class="controls" aria-label="Steuerung">
+        <h2>Steuerung</h2>
+        <ul>
+          <li><kbd>←</kbd> <kbd>→</kbd> oder <kbd>A</kbd> <kbd>D</kbd>: Laufen</li>
+          <li><kbd>Space</kbd>, <kbd>W</kbd> oder <kbd>↑</kbd>: Springen</li>
+          <li><kbd>X</kbd> oder <kbd>J</kbd>: Schießen</li>
+          <li><kbd>R</kbd>: Neustart</li>
+        </ul>
+      </section>
+      <p class="hint">Sammle alle sechs Schätze und erreiche den Ausgang. Enter oder ein Klick auf das Spiel startet es ebenfalls.</p>
+    </main>
+    <script src="game.js"></script>
+  </body>
+</html>
